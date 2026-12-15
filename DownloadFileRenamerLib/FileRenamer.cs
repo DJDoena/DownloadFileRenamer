@@ -95,7 +95,7 @@ public sealed class FileRenamer
     {
         var seriesShortName = model.ShowName.ShortName;
 
-        var nfoAirDate = model.AirDate;
+        var airDate = model.AirDate;
 
         var episodeNumber = model.EpisodeNumber;
 
@@ -104,7 +104,7 @@ public sealed class FileRenamer
         pendingFileWrites.Add(() => _nfoCreator.Create(targetFileName
             , seriesShortName
             , title
-            , nfoAirDate
+            , airDate
             , episodeNumber
             , tvdbId));
     }
