@@ -1,13 +1,15 @@
-﻿using System.Text.RegularExpressions;
 using DoenaSoft.AbstractionLayer.IOServices;
+using DoenaSoft.AbstractionLayer.UI.Contracts;
 using DoenaSoft.CopySeries;
 using DoenaSoft.DownloadRenamer;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace DoenaSoft.MassDownloadFileRenamer;
 
-internal sealed class FileRenamer
+internal sealed class Renamer : IEpisodeRenamer
 {
-    private readonly DownloadRenamer.FileRenamer _actualRenamer;
+    private readonly FileRenamer _actualRenamer;
 
     private readonly Regex _fileNameRegex;
 
@@ -19,25 +21,30 @@ internal sealed class FileRenamer
 
     private readonly Name _showName;
 
-    public FileRenamer(DownloadRenamer.FileRenamer actualRenamer
+    private readonly IInteraction _interaction;
+
+    [DebuggerStepThrough]
+    public Renamer(FileRenamer actualRenamer
         , Regex fileNameRegex
         , Dictionary<string, Dictionary<string, string>> episodeTitles
-        , string shortName
+        , Name showName
         , string resolution
-        , bool germanAudio)
+        , bool germanAudio
+        , IInteraction interaction)
     {
         _actualRenamer = actualRenamer;
+
         _fileNameRegex = fileNameRegex;
 
         _episodeTitles = episodeTitles;
+
+        _showName = showName;
 
         _resolution = resolution;
 
         _germanAudio = germanAudio;
 
-        var helper = new Helper(Path.Combine(@"N:\", "Fresh Downloads", "!Tools"));
-
-        _showName = helper.ReadNames().First(n => n.ShortName == shortName);
+        _interaction = interaction;
     }
 
     public void Rename(IEnumerable<IFileInfo> files)
@@ -60,7 +67,7 @@ internal sealed class FileRenamer
 
             if (match.Groups["Episode2"].Success)
             {
-                Console.WriteLine($"Warning: double episode: {file.Name}");
+                _interaction.WriteLine($"Warning: double episode: {file.Name}");
             }
 
             if (!_episodeTitles[seasonNumber].TryGetValue(episodeNumber, out var episodeName))
@@ -91,7 +98,7 @@ internal sealed class FileRenamer
         }
         else
         {
-            Console.WriteLine("No match: " + file.Name);
+            _interaction.WriteLine("No match: " + file.Name);
         }
     }
 }

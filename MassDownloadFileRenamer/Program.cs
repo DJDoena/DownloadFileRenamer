@@ -1,14 +1,16 @@
+using DoenaSoft.AbstractionLayer.IOServices;
+using DoenaSoft.DownloadRenamer;
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using DoenaSoft.AbstractionLayer.IOServices;
-using SIO = System.IO;
 
 namespace DoenaSoft.MassDownloadFileRenamer;
 
 internal static class Program
 {
     private const string ShortName = "DiP";
+
+    private const string ToolsFolder = @"N:\Fresh Downloads\!Tools";
 
     private const string TitleFile = @"D:\" + ShortName + ".csv";
 
@@ -39,55 +41,43 @@ internal static class Program
 
     private static void Main()
     {
-        Console.WriteLine($"v{Assembly.GetExecutingAssembly().GetName().Version}");
+        var interaction = new Interaction();
+
+        interaction.WriteLine($"v{Assembly.GetExecutingAssembly().GetName().Version}");
 
         Debugger.Launch();
 
         if (!TitleReader.GetEpisodeTitles(TitleFile, UseTvdb, out var episodeTitles))
         {
-            Console.WriteLine("Aborted.");
-            Console.ReadLine();
+            interaction.WriteLine("Aborted.");
+            interaction.ReadLine();
 
             return;
         }
 
         var renameQueue = new RenameQueue(logger: new ConsoleLogger());
 
-        var actualRenamer = new DownloadRenamer.FileRenamer(renameQueue);
+        var actualRenamer = new FileRenamer(renameQueue);
 
-        var renamer = new FileRenamer(actualRenamer, _fileNameRegex, episodeTitles, ShortName, Resolution, GermanAudio);
-        //var renamer = new SequentialFileRenamer(actualRenamer, episodeTitles, ShortName, Resolution, GermanAudio);
+        var showName = (new Helper(ToolsFolder))
+            .ReadNames()
+            .First(n => n.ShortName == ShortName);
 
-        var files = renameQueue.IOServices.Folder.GetFiles(SourceFolder, $"*{Extension}", SIO.SearchOption.TopDirectoryOnly)
-            .ToList();
+        var renamer = new Renamer(actualRenamer
+            , _fileNameRegex
+            , episodeTitles
+            , showName
+            , Resolution
+            , GermanAudio
+            , interaction);
+        
+        //var renamer = new SequentialRenamer(actualRenamer, episodeTitles, showName, Resolution, GermanAudio);
 
-        try
-        {
-            renameQueue.Initialize();
-
-            renamer.Rename(files);
-
-            Console.WriteLine("Confirm renames? (y/n)");
-
-            var confirm = Console.ReadLine();
-
-            if (confirm?.ToLower() != "y")
-            {
-                Console.WriteLine("Operation cancelled.");
-            }
-            else
-            {
-                var count = actualRenamer.Commit().SuccessCount;
-
-                Console.WriteLine($"{count} renamed.");
-            }
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine(ex.Message);
-        }
-
-        Console.WriteLine("Finished.");
-        Console.ReadLine();
+        (new AppRunner(renamer
+            , actualRenamer
+            , SourceFolder
+            , Extension
+            , interaction))
+            .Run(renameQueue);
     }
 }

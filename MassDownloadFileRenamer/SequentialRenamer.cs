@@ -1,12 +1,13 @@
-﻿using DoenaSoft.AbstractionLayer.IOServices;
+using DoenaSoft.AbstractionLayer.IOServices;
 using DoenaSoft.CopySeries;
 using DoenaSoft.DownloadRenamer;
+using System.Diagnostics;
 
 namespace DoenaSoft.MassDownloadFileRenamer;
 
-internal sealed class SequentialFileRenamer
+internal sealed class SequentialRenamer : IEpisodeRenamer
 {
-    private readonly DownloadRenamer.FileRenamer _actualRenamer;
+    private readonly FileRenamer _actualRenamer;
 
     private readonly Dictionary<string, Dictionary<string, string>> _episodeTitles;
 
@@ -16,9 +17,10 @@ internal sealed class SequentialFileRenamer
 
     private readonly Name _showName;
 
-    public SequentialFileRenamer(DownloadRenamer.FileRenamer actualRenamer
+    [DebuggerStepThrough]
+    public SequentialRenamer(FileRenamer actualRenamer
         , Dictionary<string, Dictionary<string, string>> episodeTitles
-        , string shortName
+        , Name showName
         , string resolution
         , bool germanAudio)
     {
@@ -26,13 +28,11 @@ internal sealed class SequentialFileRenamer
 
         _episodeTitles = episodeTitles;
 
+        _showName = showName;
+
         _resolution = resolution;
 
         _germanAudio = germanAudio;
-
-        var helper = new Helper(Path.Combine(@"N:\", "Fresh Downloads", "!Tools"));
-
-        _showName = helper.ReadNames().First(n => n.ShortName == shortName);
     }
 
     public void Rename(IEnumerable<IFileInfo> files)
