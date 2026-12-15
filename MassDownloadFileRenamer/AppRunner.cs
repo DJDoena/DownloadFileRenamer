@@ -8,9 +8,9 @@ namespace DoenaSoft.MassDownloadFileRenamer;
 
 internal sealed class AppRunner
 {
-    private readonly IEpisodeRenamer _renamer;
+    private readonly IEpisodeRenamer _episodeRenamer;
 
-    private readonly FileRenamer _actualRenamer;
+    private readonly FileRenamer _fileRenamer;
 
     private readonly string _sourceFolder;
 
@@ -19,15 +19,15 @@ internal sealed class AppRunner
     private readonly IInteraction _interaction;
 
     [DebuggerStepThrough]
-    internal AppRunner(IEpisodeRenamer renamer
-        , FileRenamer actualRenamer
+    internal AppRunner(IEpisodeRenamer episodeRenamer
+        , FileRenamer fileRenamer
         , string sourceFolder
         , string extension
         , IInteraction interaction)
     {
-        _renamer = renamer;
+        _episodeRenamer = episodeRenamer;
 
-        _actualRenamer = actualRenamer;
+        _fileRenamer = fileRenamer;
 
         _sourceFolder = sourceFolder;
 
@@ -45,7 +45,7 @@ internal sealed class AppRunner
         {
             renameQueue.Initialize();
 
-            _renamer.Rename(files);
+            _episodeRenamer.Rename(files);
 
             _interaction.WriteLine("Confirm renames? (y/n)");
 
@@ -57,7 +57,7 @@ internal sealed class AppRunner
             }
             else
             {
-                var count = _actualRenamer.Commit().SuccessCount;
+                var count = _fileRenamer.Commit().SuccessCount;
 
                 _interaction.WriteLine($"{count} renamed.");
             }
