@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using DoenaSoft.AbstractionLayer.IOServices;
@@ -77,7 +77,7 @@ internal static class Program
             }
             else
             {
-                var count = renameQueue.Commit().SuccessCount;
+                var count = actualRenamer.Commit().SuccessCount;
 
                 Console.WriteLine($"{count} renamed.");
             }

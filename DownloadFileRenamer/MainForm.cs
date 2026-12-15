@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using DoenaSoft.AbstractionLayer.IOServices;
 using DoenaSoft.CopySeries;
 
@@ -261,9 +261,11 @@ public partial class MainForm : Form
 
             renameQueue.Initialize();
 
-            (new FileRenamer(renameQueue)).AddRename(_model);
+            var renamer = new FileRenamer(renameQueue);
 
-            renameQueue.Commit();
+            renamer.AddRename(_model);
+
+            renamer.Commit();
 
             this.Clean();
         }

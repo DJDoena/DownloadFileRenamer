@@ -1,4 +1,6 @@
-﻿using DoenaSoft.AbstractionLayer.IOServices;
+using DoenaSoft.AbstractionLayer;
+using DoenaSoft.AbstractionLayer.IOServices;
+using System.Diagnostics;
 
 namespace DoenaSoft.DownloadRenamer;
 
@@ -8,14 +10,22 @@ public sealed class FileRenamer
 
     private readonly EpisodeInfoCreator _nfoCreator;
 
-    private IIOServices IOServices
-        => _renameQueue.IOServices;
+    private readonly List<Action> _pendingFileWrites;
 
+    private IIOServices IOServices
+    {
+        [DebuggerStepThrough]
+        get => _renameQueue.IOServices;
+    }
+
+    [DebuggerStepThrough]
     public FileRenamer(IRenameQueue renameQueue)
     {
         _renameQueue = renameQueue;
 
         _nfoCreator = new(renameQueue.IOServices);
+
+        _pendingFileWrites = [];
     }
 
     public void AddRename(EpisodeModel model)
@@ -26,6 +36,8 @@ public sealed class FileRenamer
 
         _renameQueue.Add(sourceFileInfo, targetFileName);
 
+        var pendingFileWrites = new List<Action>();
+
         string title;
         if (!string.IsNullOrEmpty(model.FullEpisodeName))
         {
@@ -33,24 +45,14 @@ public sealed class FileRenamer
 
             var titleFileName = targetFileName + ".title";
 
-            using var sw = this.IOServices.File.CreateText(titleFileName);
-
-            if (!string.IsNullOrEmpty(model.AirDate))
-            {
-                sw.Write(model.AirDate);
-                sw.Write(" ");
-            }
-
-            sw.WriteLine(model.FullEpisodeName);
+            this.AddCreateTitleFile(model, titleFileName, pendingFileWrites, title);
         }
         else
         {
             title = model.EpisodeName;
         }
 
-        var seriesName = model.ShowName;
-
-        _nfoCreator.Create(targetFileName, seriesName.ShortName, title, model.AirDate, model.EpisodeNumber, model.TvdbId);
+        this.AddCreateNfoFile(model, targetFileName, pendingFileWrites, title);
 
         var partnerFilesSourceName = this.IOServices.Path.GetFileNameWithoutExtension(sourceFileInfo.Name);
 
@@ -69,6 +71,90 @@ public sealed class FileRenamer
 
             _renameQueue.Add(partnerSourceFile, partnerTargetFileName);
         }
+
+        // Only remember the writes once everything was queued successfully.
+        _pendingFileWrites.AddRange(pendingFileWrites);
+    }
+
+    private void AddCreateTitleFile(EpisodeModel model
+        , string titleFileName
+        , List<Action> pendingFileWrites
+        , string title)
+    {
+        var airDate = model.AirDate;
+
+        pendingFileWrites.Add(() => this.CreateTitleFile(titleFileName
+            , airDate
+            , title));
+    }
+
+    private void AddCreateNfoFile(EpisodeModel model
+        , string targetFileName
+        , List<Action> pendingFileWrites
+        , string title)
+    {
+        var seriesShortName = model.ShowName.ShortName;
+
+        var nfoAirDate = model.AirDate;
+
+        var episodeNumber = model.EpisodeNumber;
+
+        var tvdbId = model.TvdbId;
+
+        pendingFileWrites.Add(() => _nfoCreator.Create(targetFileName
+            , seriesShortName
+            , title
+            , nfoAirDate
+            , episodeNumber
+            , tvdbId));
+    }
+
+    /// <summary>
+    /// Executes the queued renames and, only if they all succeeded, creates the .title and .nfo files.
+    /// </summary>
+    public IRenameResult Commit(RenameRollbackBehaviour rollbackBehaviour = RenameRollbackBehaviour.Automatic
+        , IProgress<IRenameProgress> progress = null)
+    {
+        var pendingFileWrites = _pendingFileWrites.ToList();
+
+        _pendingFileWrites.Clear();
+
+        var result = _renameQueue.Commit(rollbackBehaviour, progress);
+
+        if (result.Success)
+        {
+            foreach (var write in pendingFileWrites)
+            {
+                write();
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Discards all pending file writes and clears the rename queue.
+    /// </summary>
+    public void Clear()
+    {
+        _pendingFileWrites.Clear();
+
+        _renameQueue.Clear();
+    }
+
+    private void CreateTitleFile(string titleFileName
+        , string airDate
+        , string title)
+    {
+        using var sw = this.IOServices.File.CreateText(titleFileName);
+
+        if (!string.IsNullOrEmpty(airDate))
+        {
+            sw.Write(airDate);
+            sw.Write(" ");
+        }
+
+        sw.WriteLine(title);
     }
 
     private string GetPartnerTargetFileName(IFileInfo partnerSourceFile
